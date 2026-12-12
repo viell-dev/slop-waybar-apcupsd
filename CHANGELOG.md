@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Moved the repository to `viell-dev/slop-waybar-apcupsd`. GitHub redirects the old URLs, but update existing clones with `git remote set-url origin https://github.com/viell-dev/slop-waybar-apcupsd.git`.
+
 ## [0.3.0] - 2026-05-19
 
 ### Changed
@@ -83,10 +87,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tooltips showing UPS status, charge, load, runtime, and line voltage.
 - Manual and signal-driven Waybar refresh instructions in the README.
 
-[Unreleased]: https://github.com/viell-dev/waybar-apcupsd/compare/0.3.0...HEAD
-[0.3.0]: https://github.com/viell-dev/waybar-apcupsd/compare/0.2.0...0.3.0
-[0.2.0]: https://github.com/viell-dev/waybar-apcupsd/compare/0.1.3...0.2.0
-[0.1.3]: https://github.com/viell-dev/waybar-apcupsd/compare/0.1.2...0.1.3
-[0.1.2]: https://github.com/viell-dev/waybar-apcupsd/compare/0.1.1...0.1.2
-[0.1.1]: https://github.com/viell-dev/waybar-apcupsd/compare/0.1.0...0.1.1
-[0.1.0]: https://github.com/viell-dev/waybar-apcupsd/compare/a2272be...0.1.0
+[Unreleased]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.3.0...HEAD
+[0.3.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.2.0...0.3.0
+[0.2.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.3...0.2.0
+[0.1.3]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.2...0.1.3
+[0.1.2]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.1...0.1.2
+[0.1.1]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.0...0.1.1
+[0.1.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/a2272be...0.1.0
