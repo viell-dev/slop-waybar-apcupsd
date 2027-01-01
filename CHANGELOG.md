@@ -7,9 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2027-01-01
+
 ### Changed
 
+- Moved the script to `src/ups-status.sh`. Update symlinks into a clone and raw download URLs; the script's settings and output format are unchanged.
+- The tooltip leaves out load, runtime, and line voltage when the UPS does not report them, instead of showing a unit without a value.
+- `DEBUG=2` also logs failed and empty `apcaccess` queries.
 - Moved the repository to `viell-dev/slop-waybar-apcupsd`. GitHub redirects the old URLs, but update existing clones with `git remote set-url origin https://github.com/viell-dev/slop-waybar-apcupsd.git`.
+
+### Fixed
+
+- An unwritable debug log no longer stops the module from producing output.
+- The tooltip for an empty `STATUS` no longer contains angle brackets, which Waybar parses as markup.
+- Wildcard characters in an unknown status are no longer expanded to file names.
+
+### Security
+
+- Added a security policy with private vulnerability reporting.
 
 ## [0.3.0] - 2026-05-19
 
@@ -87,7 +102,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tooltips showing UPS status, charge, load, runtime, and line voltage.
 - Manual and signal-driven Waybar refresh instructions in the README.
 
-[Unreleased]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.3.0...HEAD
+[Unreleased]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.3.0...0.4.0
 [0.3.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.2.0...0.3.0
 [0.2.0]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.3...0.2.0
 [0.1.3]: https://github.com/viell-dev/slop-waybar-apcupsd/compare/0.1.2...0.1.3

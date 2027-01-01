@@ -12,6 +12,32 @@ from pathlib import Path
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 MODULE = REPO_DIR / "src" / "ups-status.sh"
+SETTINGS = ("WARNING_CHARGE", "CRITICAL_CHARGE", "DEBUG", "DEBUG_LOG")
+
+# A full report in apcupsd's own layout, for a UPS with a worn battery.
+FULL_REPORT = """\
+APC      : 001,036,0885
+DATE     : 2026-01-01 12:00:00 +0000  
+HOSTNAME : example
+VERSION  : 3.14.14 (31 May 2016) unknown
+UPSNAME  : example
+CABLE    : USB Cable
+DRIVER   : USB UPS Driver
+UPSMODE  : Stand Alone
+STARTTIME: 2026-01-01 11:00:00 +0000  
+MODEL    : Back-UPS ES 850G2 
+STATUS   : ONLINE REPLACEBATT 
+LINEV    : 229.0 Volts
+LOADPCT  : 73.0 Percent
+BCHARGE  : 100.0 Percent
+TIMELEFT : 5.3 Minutes
+MBATTCHG : 5 Percent
+MINTIMEL : 3 Minutes
+BATTV    : 13.6 Volts
+XOFFBATT : N/A
+STATFLAG : 0x05000088
+END APC  : 2026-01-01 12:00:00 +0000  
+"""
 
 
 def build_status_output(
@@ -22,15 +48,15 @@ def build_status_output(
     timeleft="45.0 Minutes",
     linev="230.0 Volts",
 ):
-    return textwrap.dedent(
-        f"""\
-        STATUS   : {status}
-        BCHARGE  : {bcharge}
-        LOADPCT  : {loadpct}
-        TIMELEFT : {timeleft}
-        LINEV    : {linev}
-        """
-    )
+    """Build an apcaccess report, leaving out the fields that are None."""
+    fields = {
+        "STATUS": status,
+        "BCHARGE": bcharge,
+        "LOADPCT": loadpct,
+        "TIMELEFT": timeleft,
+        "LINEV": linev,
+    }
+    return "".join(f"{key:<9}: {value}\n" for key, value in fields.items() if value is not None)
 
 
 class UpsStatusTestCase(unittest.TestCase):
@@ -44,6 +70,7 @@ class UpsStatusTestCase(unittest.TestCase):
         apcaccess_stderr=None,
         extra_env=None,
         capture_debug_log=False,
+        expected_stderr="",
     ):
         with tempfile.TemporaryDirectory() as temp_dir:
             temp_path = Path(temp_dir)
@@ -76,7 +103,8 @@ class UpsStatusTestCase(unittest.TestCase):
             )
             mock_apcaccess.chmod(mock_apcaccess.stat().st_mode | stat.S_IEXEC)
 
-            env = os.environ.copy()
+            # Keep the developer's own module settings out of the tests.
+            env = {key: value for key, value in os.environ.items() if key not in SETTINGS}
             env["PATH"] = f"{temp_dir}:{env['PATH']}"
             if capture_debug_log:
                 env["DEBUG_LOG"] = str(debug_log)
@@ -92,13 +120,22 @@ class UpsStatusTestCase(unittest.TestCase):
                 check=True,
             )
 
-            self.assertEqual(result.stderr, "")
+            self.assertRegex(result.stderr, rf"\A{expected_stderr}\Z")
             data = json.loads(result.stdout)
             debug_output = debug_log.read_text() if debug_log.exists() else ""
 
         if capture_debug_log:
             return data, debug_output
         return data
+
+    def assert_error(self, data, *fragments):
+        tooltip = data.pop("tooltip")
+        self.assertEqual(
+            data,
+            {"text": "Error", "alt": "alert", "class": "critical", "percentage": 0},
+        )
+        for fragment in fragments:
+            self.assertIn(fragment, tooltip)
 
     def assert_status(
         self,
@@ -176,7 +213,7 @@ class UpsStatusTestCase(unittest.TestCase):
             expected_class="on-battery",
             expected_alt="discharging",
             expected_text="100%",
-            tooltip_contains=("Battery: 100%"),
+            tooltip_contains=("Battery: 100%",),
         )
 
     def test_on_battery_negative_charge_is_clamped_to_empty(self):
@@ -304,26 +341,13 @@ class UpsStatusTestCase(unittest.TestCase):
             expected_class="warning",
             expected_alt="unknown",
             expected_text="Unknown",
-            tooltip_contains=("Unknown status: <empty>", "Status: "),
+            tooltip_contains=("Unknown status: (empty)", "Status: "),
         )
 
     def test_missing_status_field_returns_critical_payload(self):
-        status_output = textwrap.dedent(
-            """\
-            BCHARGE  : 66.0 Percent
-            LOADPCT  : 12.0 Percent
-            TIMELEFT : 45.0 Minutes
-            LINEV    : 230.0 Volts
-            """
-        )
+        data = self.run_module(apcaccess_output=build_status_output(status=None))
 
-        data = self.run_module(apcaccess_output=status_output)
-
-        self.assertEqual(data["text"], "Error")
-        self.assertEqual(data["alt"], "alert")
-        self.assertEqual(data["class"], "critical")
-        self.assertEqual(data["percentage"], 0)
-        self.assertIn("missing STATUS field", data["tooltip"])
+        self.assert_error(data, "missing STATUS field")
 
     def test_status_text_with_json_metacharacters_is_escaped(self):
         status = 'MYSTERY"FLAG\\PATH'
@@ -409,12 +433,7 @@ class UpsStatusTestCase(unittest.TestCase):
             apcaccess_stderr="Error contacting apcupsd @ localhost:3551: Connection refused\n",
         )
 
-        self.assertEqual(data["text"], "Error")
-        self.assertEqual(data["alt"], "alert")
-        self.assertEqual(data["class"], "critical")
-        self.assertEqual(data["percentage"], 0)
-        self.assertIn("UPS: Cannot query apcupsd", data["tooltip"])
-        self.assertIn("Error contacting apcupsd", data["tooltip"])
+        self.assert_error(data, "UPS: Cannot query apcupsd", "Error contacting apcupsd")
 
     def test_empty_apcaccess_output_returns_critical_payload(self):
         data = self.run_module(apcaccess_output="")
@@ -436,10 +455,7 @@ class UpsStatusTestCase(unittest.TestCase):
             extra_env={"WARNING_CHARGE": "soon"},
         )
 
-        self.assertEqual(data["text"], "Error")
-        self.assertEqual(data["alt"], "alert")
-        self.assertEqual(data["class"], "critical")
-        self.assertIn("Invalid charge threshold config", data["tooltip"])
+        self.assert_error(data, "Invalid charge threshold config")
 
     def test_out_of_range_charge_threshold_config_returns_error_payload(self):
         data = self.run_module(
@@ -447,10 +463,7 @@ class UpsStatusTestCase(unittest.TestCase):
             extra_env={"WARNING_CHARGE": "101"},
         )
 
-        self.assertEqual(data["text"], "Error")
-        self.assertEqual(data["alt"], "alert")
-        self.assertEqual(data["class"], "critical")
-        self.assertIn("integers from 0 to 100", data["tooltip"])
+        self.assert_error(data, "integers from 0 to 100")
 
     def test_overlapping_charge_threshold_config_returns_error_payload(self):
         data = self.run_module(
@@ -458,10 +471,7 @@ class UpsStatusTestCase(unittest.TestCase):
             extra_env={"WARNING_CHARGE": "20", "CRITICAL_CHARGE": "20"},
         )
 
-        self.assertEqual(data["text"], "Error")
-        self.assertEqual(data["alt"], "alert")
-        self.assertEqual(data["class"], "critical")
-        self.assertIn("CRITICAL_CHARGE must be lower than WARNING_CHARGE", data["tooltip"])
+        self.assert_error(data, "CRITICAL_CHARGE must be lower than WARNING_CHARGE")
 
     def test_unknown_status_debug_level_two_logs_once(self):
         _, debug_output = self.run_module(
@@ -471,6 +481,123 @@ class UpsStatusTestCase(unittest.TestCase):
         )
 
         self.assertEqual(debug_output.count("=== "), 1)
+
+    def test_debug_level_one_logs_only_unknown_statuses(self):
+        for status, expected_entries in (("ONLINE", 0), ("MYSTERY", 1), ("", 1)):
+            with self.subTest(status=status):
+                _, debug_output = self.run_module(
+                    apcaccess_output=build_status_output(status=status),
+                    extra_env={"DEBUG": "1"},
+                    capture_debug_log=True,
+                )
+                self.assertEqual(debug_output.count("=== "), expected_entries)
+
+    def test_debug_level_two_logs_failed_queries(self):
+        data, debug_output = self.run_module(
+            apcaccess_exit_code=1,
+            apcaccess_stderr="Connection refused\n",
+            extra_env={"DEBUG": "2"},
+            capture_debug_log=True,
+        )
+
+        self.assert_error(data, "Connection refused")
+        self.assertIn("Connection refused", debug_output)
+
+    def test_unwritable_debug_log_does_not_break_the_module(self):
+        data = self.run_module(
+            apcaccess_output=build_status_output(status="MYSTERY"),
+            extra_env={"DEBUG": "1", "DEBUG_LOG": "/nonexistent/debug.log"},
+            expected_stderr=r".*/nonexistent/debug\.log: .*\n",
+        )
+
+        self.assertEqual(data["class"], "warning")
+
+    def test_full_report_produces_the_documented_payload(self):
+        self.assertEqual(
+            self.run_module(apcaccess_output=FULL_REPORT),
+            {
+                "text": "100%",
+                "alt": "charging",
+                "tooltip": (
+                    "⚠ REPLACE BATTERY\n"
+                    "Status: ONLINE REPLACEBATT\n"
+                    "Battery: 100%\n"
+                    "Load: 73.0%\n"
+                    "Runtime: 5.3 min\n"
+                    "Line: 229.0 V"
+                ),
+                "class": "warning",
+                "percentage": 100,
+            },
+        )
+
+    def test_readings_the_ups_does_not_report_are_left_out(self):
+        data = self.run_module(
+            apcaccess_output=build_status_output(loadpct=None, timeleft=None, linev=None),
+        )
+
+        self.assertEqual(data["tooltip"], "Status: ONLINE\nBattery: 100%")
+
+    def test_thresholds_are_inclusive(self):
+        env = {"WARNING_CHARGE": "030", "CRITICAL_CHARGE": "08"}
+        for charge, expected_class in (
+            ("31.0", "on-battery"),
+            ("30.0", "warning"),
+            ("9.0", "warning"),
+            ("8.0", "critical"),
+        ):
+            with self.subTest(charge=charge):
+                data = self.run_module(
+                    apcaccess_output=build_status_output(
+                        status="ONBATT", bcharge=f"{charge} Percent"
+                    ),
+                    extra_env=env,
+                )
+                self.assertEqual(data["class"], expected_class)
+                self.assertEqual(data["percentage"], int(float(charge)))
+
+    def test_disabled_thresholds_never_change_the_class(self):
+        data = self.run_module(
+            apcaccess_output=build_status_output(status="ONBATT", bcharge="0.0 Percent"),
+            extra_env={"WARNING_CHARGE": "0", "CRITICAL_CHARGE": "0"},
+        )
+
+        self.assertEqual(data["class"], "on-battery")
+
+    def test_thresholds_do_not_apply_on_mains_power(self):
+        data = self.run_module(
+            apcaccess_output=build_status_output(status="ONLINE", bcharge="1.0 Percent"),
+        )
+
+        self.assertEqual(data["class"], "online")
+
+    def test_problem_without_power_state_uses_alert_icon(self):
+        for status in ("REPLACEBATT", "OVERLOAD"):
+            with self.subTest(status=status):
+                self.assert_status(
+                    status_output=build_status_output(status=status),
+                    expected_class="warning",
+                    expected_alt="alert",
+                    expected_text="Alert",
+                )
+
+    def test_warning_does_not_downgrade_critical(self):
+        self.assert_status(
+            status_output=build_status_output(status="ONBATT OVERLOAD LOWBATT REPLACEBATT"),
+            expected_class="critical",
+            expected_alt="discharging",
+            expected_text="100%",
+            tooltip_contains=("UPS OVERLOADED", "REPLACE BATTERY", "LOW BATTERY"),
+        )
+
+    def test_status_with_glob_characters_is_not_expanded(self):
+        self.assert_status(
+            status_output=build_status_output(status="ONLINE *"),
+            expected_class="warning",
+            expected_alt="charging",
+            expected_text="100%",
+            tooltip_contains=("Unknown status flag(s): *\n",),
+        )
 
 
 if __name__ == "__main__":
