@@ -4,8 +4,8 @@ default:
     just --list
 
 lint:
-    bash -n ups-status.sh
-    shellcheck ups-status.sh
+    bash -n src/ups-status.sh
+    shellcheck src/ups-status.sh
     python3 -m py_compile tests/test_ups_status.py
 
 test:

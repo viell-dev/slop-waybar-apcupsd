@@ -11,7 +11,7 @@ from pathlib import Path
 
 
 REPO_DIR = Path(__file__).resolve().parent.parent
-MODULE = REPO_DIR / "ups-status.sh"
+MODULE = REPO_DIR / "src" / "ups-status.sh"
 
 
 def build_status_output(
