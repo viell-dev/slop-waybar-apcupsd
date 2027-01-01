@@ -7,7 +7,7 @@ project, including its code, tests, documentation, issues, and releases; no pers
 
 `slop-waybar-apcupsd` is a small Waybar integration for APC UPS devices managed by `apcupsd`.
 
-- Runtime entrypoint: `ups-status.sh`
+- Runtime entrypoint: `src/ups-status.sh`
 - Test suite: `tests/test_ups_status.py`
 - CI workflow: `.github/workflows/ci.yml`
 - User-facing docs: `README.md`
@@ -18,7 +18,7 @@ use `README.md` as the source of truth.
 
 ## Scope
 
-The project is one POSIX shell script that turns `apcaccess` output into Waybar's custom-module
+The project is one Bash script that turns `apcaccess` output into Waybar's custom-module
 JSON. Waybar configuration, icons, and styling stay in the user's Waybar config. Do not add a build
 step, a runtime dependency beyond `apcaccess` and standard shell tools, or support for other UPS
 daemons without a scope decision recorded in an issue.

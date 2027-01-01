@@ -11,6 +11,7 @@ Release notes live in [CHANGELOG.md](CHANGELOG.md).
 
 - `apcupsd` installed and running (`systemctl status apcupsd`)
 - `apcaccess` available (included with apcupsd)
+- Bash 4.4 or later
 
 Verify your UPS is communicating:
 
@@ -23,12 +24,11 @@ apcaccess
 ### 1. Install the script
 
 ```bash
-cp ups-status.sh /path/to/ups-status.sh
-chmod +x /path/to/ups-status.sh
+install -Dm755 src/ups-status.sh /path/to/ups-status.sh
 ```
 
 Install the script wherever you keep Waybar helper scripts. You can copy
-`ups-status.sh` from a cloned repository or from a release archive. The examples
+`src/ups-status.sh` from a cloned repository or from a release archive. The examples
 below use `/path/to/ups-status.sh`; replace it with your chosen location.
 
 ### 2. Add the module to your Waybar config
@@ -184,7 +184,7 @@ classes from that placeholder value.
 |---|---|
 | `online` | On mains power |
 | `on-battery` | On battery, above configured warning/critical charge thresholds |
-| `warning` | On battery at or below `WARNING_CHARGE`; `COMMLOST`; hardware warnings; `ONLINE LOWBATT` |
+| `warning` | On battery at or below `WARNING_CHARGE`; `COMMLOST`; hardware warnings; `ONLINE LOWBATT`; unknown status |
 | `critical` | `SHUTTING DOWN`; `NOBATT`; `ONBATT LOWBATT`; `apcaccess` failure; empty `apcaccess` output; on battery at or below configured `CRITICAL_CHARGE` |
 
 ### Charge Thresholds
@@ -270,13 +270,13 @@ Hovering shows detailed info:
 
 ```
 Status: ONLINE
-Battery: 100.0%
+Battery: 100%
 Load: 53.0%
 Runtime: 8.3 min
 Line: 228.0 V
 ```
 
-Warning messages (⚠) and informational messages (ℹ) appear at the top of the tooltip when applicable.
+Warning messages (⚠) and informational messages (ℹ) appear at the top of the tooltip when applicable. Load, runtime, and line voltage are left out when the UPS does not report them.
 
 ## Troubleshooting
 
@@ -302,7 +302,7 @@ To capture the raw `apcaccess` output for troubleshooting, set the `DEBUG` envir
 |---|---|
 | `0` | Off (default) |
 | `1` | Log only when an unknown status is encountered |
-| `2` | Log on every invocation |
+| `2` | Log every `apcaccess` query, including failed ones |
 
 Logs are written to `/tmp/waybar-apcupsd.log` (override with `DEBUG_LOG`).
 
@@ -317,13 +317,13 @@ cat /tmp/waybar-apcupsd.log
 
 ## Tests
 
-The test suite mocks `apcaccess` via `PATH` and only emits the fields this script reads: `STATUS`, `BCHARGE`, `LOADPCT`, `TIMELEFT`, and `LINEV`.
+The test suite runs the real script with a mocked `apcaccess` on `PATH`.
 
 ```bash
 just test
 ```
 
-This requires `just` and Python 3, but does not require a running UPS or `apcupsd`.
+This requires `just` and Python 3 (and ShellCheck for the lint checks), but does not require a running UPS or `apcupsd`.
 
 Run the full local check suite with:
 
@@ -338,7 +338,8 @@ The same lint and test checks run in GitHub Actions on pushes to `main` and on p
 Report bugs and request changes in [GitHub
 issues](https://github.com/viell-dev/slop-waybar-apcupsd/issues). For a wrong
 status or icon, include the script's JSON output and, if you can, a `DEBUG=2`
-log (see [Debug logging](#debug-logging)).
+log (see [Debug logging](#debug-logging)). Report vulnerabilities privately as
+described in [SECURITY.md](SECURITY.md).
 
 ## Maintenance
 
