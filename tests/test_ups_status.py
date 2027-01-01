@@ -427,6 +427,17 @@ class UpsStatusTestCase(unittest.TestCase):
             ),
         )
 
+    def test_slave_reports_one_message(self):
+        for status, expected, unexpected in (
+            ("ONLINE SLAVE", "Running as slave.", "Slave not responding."),
+            ("ONLINE SLAVE SLAVEDOWN", "Slave not responding.", "Running as slave."),
+        ):
+            with self.subTest(status=status):
+                data = self.run_module(apcaccess_output=build_status_output(status=status))
+                self.assertEqual(data["class"], "online")
+                self.assertIn(expected, data["tooltip"])
+                self.assertNotIn(unexpected, data["tooltip"])
+
     def test_apcaccess_failure_returns_critical_payload(self):
         data = self.run_module(
             apcaccess_exit_code=1,
